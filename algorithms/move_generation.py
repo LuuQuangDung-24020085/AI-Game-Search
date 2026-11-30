@@ -14,6 +14,9 @@ def generate_candidate_moves(board, radius=1):
     if board.is_terminal():
         return []
 
+    if board.size == 3 and board.win_length == 3:
+        return board.legal_moves()
+
     # First move: choose the center
     if not board.history:
         center = board.size // 2

@@ -2,6 +2,7 @@
 import math
 import random
 
+from algorithms.rollout import random_rollout
 from algorithms.move_generation import generate_candidate_moves
 
 
@@ -57,34 +58,34 @@ def uct_value(child, parent_visits, c=1.4):
     return exploitation + exploration
 
 
-def random_rollout(state, rng, candidate_radius=1):
-    """
-    Simulate a random game until terminal state.
+# def random_rollout(state, rng, candidate_radius=1):
+#     """
+#     Simulate a random game until terminal state.
 
-    Returns the winner:
-        1  : Player X
-        -1 : Player O
-        0  : Draw
-    """
+#     Returns the winner:
+#         1  : Player X
+#         -1 : Player O
+#         0  : Draw
+#     """
 
-    while not state.is_terminal():
+#     while not state.is_terminal():
 
-        moves = generate_candidate_moves(
-            state,
-            radius=candidate_radius
-        )
+#         moves = generate_candidate_moves(
+#             state,
+#             radius=candidate_radius
+#         )
 
-        if not moves:
-            moves = state.legal_moves()
+#         if not moves:
+#             moves = state.legal_moves()
 
-        if not moves:
-            break
+#         if not moves:
+#             break
 
-        move = rng.choice(moves)
+#         move = rng.choice(moves)
 
-        state.play(*move)
+#         state.play(*move)
 
-    return state.winner
+#     return state.winner
 
 
 def mcts_search(

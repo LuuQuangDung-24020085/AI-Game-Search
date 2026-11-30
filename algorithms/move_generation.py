@@ -3,7 +3,9 @@ def generate_candidate_moves(board, radius=1):
     """
     Generate empty cells near existing stones.
 
-    If the board is empty, return the center cell.
+    Optimized version:
+    Use board.history instead of scanning
+    the entire board to find occupied cells.
     """
 
     if radius < 0:
@@ -12,21 +14,16 @@ def generate_candidate_moves(board, radius=1):
     if board.is_terminal():
         return []
 
-    occupied = [
-        (r, c)
-        for r in range(board.size)
-        for c in range(board.size)
-        if board.board[r][c] != 0
-    ]
-
     # First move: choose the center
-    if not occupied:
+    if not board.history:
         center = board.size // 2
         return [(center, center)]
 
     candidates = set()
 
-    for r, c in occupied:
+    # Use move history instead of scanning all cells
+    for r, c in board.history:
+
         for dr in range(-radius, radius + 1):
             for dc in range(-radius, radius + 1):
 
@@ -42,7 +39,6 @@ def generate_candidate_moves(board, radius=1):
 
     center = board.size // 2
 
-    # Deterministic move ordering
     return sorted(
         candidates,
         key=lambda move: (

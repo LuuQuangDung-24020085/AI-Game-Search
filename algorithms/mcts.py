@@ -2,7 +2,10 @@
 import math
 import random
 
-from algorithms.rollout import random_rollout
+from algorithms.rollout import (
+    random_rollout,
+    heuristic_rollout
+)
 from algorithms.move_generation import generate_candidate_moves
 
 
@@ -93,7 +96,8 @@ def mcts_search(
     iterations=1000,
     c=1.4,
     candidate_radius=1,
-    seed=None
+    seed=None,
+    rollout_policy="random"
 ):
     """
     Monte Carlo Tree Search with UCT.
@@ -109,6 +113,11 @@ def mcts_search(
 
     if candidate_radius < 0:
         raise ValueError("Radius must be non-negative")
+
+    if rollout_policy not in ("random", "heuristic"):
+        raise ValueError(
+            "rollout_policy must be 'random' or 'heuristic'"
+        )
 
     rng = random.Random(seed)
 
@@ -130,6 +139,12 @@ def mcts_search(
     )
 
     tree_nodes = 1
+
+    rollout_fn = (
+        random_rollout
+        if rollout_policy == "random"
+        else heuristic_rollout
+    )
 
     for _ in range(iterations):
 
@@ -179,7 +194,7 @@ def mcts_search(
         # 3. SIMULATION
         rollout_state = node.state.clone()
 
-        winner = random_rollout(
+        winner = rollout_fn(
             rollout_state,
             rng,
             candidate_radius

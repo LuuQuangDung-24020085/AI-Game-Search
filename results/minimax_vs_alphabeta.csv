@@ -1,0 +1,4 @@
+Depth,Minimax Nodes,AlphaBeta Nodes,Minimax Score,AlphaBeta Score,Cutoffs,Reduction (%)
+1,15,15,2950,2950,0,0.0
+2,243,93,0,0,11,61.73
+3,4463,797,100830,100830,59,82.14

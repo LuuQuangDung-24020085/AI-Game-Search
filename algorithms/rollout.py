@@ -162,138 +162,232 @@ def _find_winning_moves(state, moves, player):
     return winning_moves
 
 
-def _line_pattern_score(state, row, col, player):
-    """
-    Evaluate a hypothetical move using contiguous stones
-    and the number of open ends.
-    """
-    directions = [
-        (0, 1),
-        (1, 0),
-        (1, 1),
-        (1, -1)
-    ]
 
-    score = 0
+_HEURISTIC_DIRECTIONS = (
+    (0, 1),
+    (1, 0),
+    (1, 1),
+    (1, -1)
+)
+
+
+# Precomputed pattern scores based on remaining stones
+_PATTERN_SCORE_BY_GAP = (
+    (0, 0, 0),
+    (0, 450, 1200),
+    (0, 35, 140),
+    (0, 5, 18),
+)
+
+
+def _combined_pattern_scores(state, row, col, player):
+    """
+    Optimized offensive and defensive pattern evaluation.
+
+    OPT3 optimizations:
+    1. Limit contiguous scans once a winning run is guaranteed.
+    2. Use lookup tables for pattern scoring.
+    3. Preserve the original scoring weights and behavior.
+    """
+
+    board = state.board
     size = state.size
     win_length = state.win_length
+    opponent = -player
 
-    for dr, dc in directions:
-        count = 1
+    own_score = 0
+    opponent_score = 0
 
-        # Count stones on the left side
+    own_win = False
+    opponent_win = False
+
+    max_run = win_length - 1
+
+    for dr, dc in _HEURISTIC_DIRECTIONS:
+
+        # Scan left side
+        left_count = 0
+        left_color = 0
+        left_open = False
+
         r = row - dr
         c = col - dc
 
-        while (
-            0 <= r < size
-            and 0 <= c < size
-            and state.board[r][c] == player
-        ):
-            count += 1
-            r -= dr
-            c -= dc
+        if 0 <= r < size and 0 <= c < size:
 
-        left_open = (
-            0 <= r < size
-            and 0 <= c < size
-            and state.board[r][c] == 0
-        )
+            cell = board[r][c]
 
-        # Count stones on the right side
+            if cell == 0:
+                left_open = True
+
+            else:
+                left_color = cell
+
+                while (
+                    left_count < max_run
+                    and 0 <= r < size
+                    and 0 <= c < size
+                    and board[r][c] == left_color
+                ):
+                    left_count += 1
+                    r -= dr
+                    c -= dc
+
+                if left_count < max_run:
+                    left_open = (
+                        0 <= r < size
+                        and 0 <= c < size
+                        and board[r][c] == 0
+                    )
+
+        # Scan right side
+        right_count = 0
+        right_color = 0
+        right_open = False
+
         r = row + dr
         c = col + dc
 
-        while (
-            0 <= r < size
-            and 0 <= c < size
-            and state.board[r][c] == player
-        ):
-            count += 1
-            r += dr
-            c += dc
+        if 0 <= r < size and 0 <= c < size:
 
-        right_open = (
-            0 <= r < size
-            and 0 <= c < size
-            and state.board[r][c] == 0
+            cell = board[r][c]
+
+            if cell == 0:
+                right_open = True
+
+            else:
+                right_color = cell
+
+                while (
+                    right_count < max_run
+                    and 0 <= r < size
+                    and 0 <= c < size
+                    and board[r][c] == right_color
+                ):
+                    right_count += 1
+                    r += dr
+                    c += dc
+
+                if right_count < max_run:
+                    right_open = (
+                        0 <= r < size
+                        and 0 <= c < size
+                        and board[r][c] == 0
+                    )
+
+        # Calculate hypothetical line counts
+        own_count = (
+            1
+            + (left_count if left_color == player else 0)
+            + (right_count if right_color == player else 0)
         )
 
-        open_ends = int(left_open) + int(right_open)
+        opponent_count = (
+            1
+            + (left_count if left_color == opponent else 0)
+            + (right_count if right_color == opponent else 0)
+        )
 
-        # Pattern scoring
-        if count >= win_length:
-            line_score = 100000
+        # Calculate open ends
+        own_open_ends = (
+            (left_open and left_color != opponent)
+            + (right_open and right_color != opponent)
+        )
 
-        elif count == win_length - 1:
-            line_score = {
-                2: 1200,
-                1: 450
-            }.get(open_ends, 0)
+        opponent_open_ends = (
+            (left_open and left_color != player)
+            + (right_open and right_color != player)
+        )
 
-        elif count == win_length - 2:
-            line_score = {
-                2: 140,
-                1: 35
-            }.get(open_ends, 0)
+        # Score own pattern
+        if own_count >= win_length:
+            own_win = True
+            own_score += 100000
 
-        elif count == win_length - 3:
-            line_score = {
-                2: 18,
-                1: 5
-            }.get(open_ends, 0)
+        elif own_open_ends:
+            gap = win_length - own_count
 
-        else:
-            line_score = count if open_ends else 0
+            if gap <= 3:
+                own_score += _PATTERN_SCORE_BY_GAP[gap][own_open_ends]
+            else:
+                own_score += own_count
 
-        score += line_score
+        # Score opponent pattern
+        if opponent_count >= win_length:
+            opponent_win = True
+            opponent_score += 100000
 
+        elif opponent_open_ends:
+            gap = win_length - opponent_count
+
+            if gap <= 3:
+                opponent_score += (
+                    _PATTERN_SCORE_BY_GAP[gap][opponent_open_ends]
+                )
+            else:
+                opponent_score += opponent_count
+
+    return own_score, own_win, opponent_score, opponent_win
+
+
+def _line_pattern_score_and_win(state, row, col, player):
+    """Compatibility wrapper for existing tests."""
+    own_score, own_win, _, _ = _combined_pattern_scores(
+        state, row, col, player
+    )
+
+    return own_score, own_win
+
+
+def _line_pattern_score(state, row, col, player):
+    """Compatibility wrapper for the original scoring function."""
+    score, _ = _line_pattern_score_and_win(
+        state, row, col, player
+    )
+    return score
+
+
+def _line_pattern_score(state, row, col, player):
+    """Compatibility wrapper for the original scoring function."""
+    score, _ = _line_pattern_score_and_win(
+        state, row, col, player
+    )
     return score
 
 
 def select_heuristic_move(state, moves, rng):
     """
-    Select a move using tactical priorities and
-    local pattern evaluation.
+    Select a move using combined offensive and defensive evaluation.
     """
+
     if not moves:
         return None
 
     player = state.current_player
-    opponent = -player
-
-    # 1. Take an immediate win
-    winning_moves = _find_winning_moves(
-        state, moves, player
-    )
-
-    if winning_moves:
-        return rng.choice(winning_moves)
-
-    # 2. Block an opponent's immediate win
-    blocking_moves = _find_winning_moves(
-        state, moves, opponent
-    )
-
-    if blocking_moves:
-        return rng.choice(blocking_moves)
-
-    # 3. Preserve some randomness
-    if len(moves) > 1 and rng.random() < 0.10:
-        return rng.choice(moves)
-
-    # 4. Evaluate offensive and defensive patterns
     center = state.size // 2
+
+    own_winning_moves = []
+    blocking_moves = []
     scored_moves = []
 
     for row, col in moves:
-        own_score = _line_pattern_score(
+
+        (
+            own_score,
+            own_win,
+            opponent_score,
+            opponent_win
+        ) = _combined_pattern_scores(
             state, row, col, player
         )
 
-        opponent_score = _line_pattern_score(
-            state, row, col, opponent
-        )
+        move = (row, col)
+
+        if own_win:
+            own_winning_moves.append(move)
+
+        if opponent_win:
+            blocking_moves.append(move)
 
         center_distance = (
             abs(row - center) + abs(col - center)
@@ -305,11 +399,20 @@ def select_heuristic_move(state, moves, rng):
             - 0.01 * center_distance
         )
 
-        scored_moves.append(
-            ((row, col), total_score)
-        )
+        scored_moves.append((move, total_score))
 
-    best_score = max(score for _, score in scored_moves)
+    if own_winning_moves:
+        return rng.choice(own_winning_moves)
+
+    if blocking_moves:
+        return rng.choice(blocking_moves)
+
+    if len(moves) > 1 and rng.random() < 0.10:
+        return rng.choice(moves)
+
+    best_score = max(
+        score for _, score in scored_moves
+    )
 
     best_moves = [
         move
